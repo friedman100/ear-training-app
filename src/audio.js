@@ -30,7 +30,7 @@ export function playBassSequence(plan,onPlaybackChange=()=>{},onBeat=()=>{}){
 }
 // Short lookahead for interactive keys; the progression scheduler keeps its timing.
 export function playBassPreview(midi,onPlaybackChange=()=>{}){
- return playPlan([{midi,offset:0,level:.75}],onPlaybackChange,()=>{},1,{duration:1.3,release:.35,leadTime:.005,softAttack:true});
+ return playPlan([{midi,offset:0,level:.75}],onPlaybackChange,()=>{},1,{duration:1.3,release:.35,leadTime:.005});
 }
 export function playSongSequence(plan,spacing,onPlaybackChange=()=>{}){
  return playPlan(plan,onPlaybackChange,()=>{},1,{duration:Math.max(.4,spacing-.3),release:.35});
@@ -39,7 +39,7 @@ export function playReferenceSequence(plan,onPlaybackChange=()=>{}){
  if(!plan.length)throw Error('Empty reference');
  return playPlan(plan,onPlaybackChange,()=>{},.8);
 }
-async function playPlan(plan,onPlaybackChange,onReady,level,{duration=NOTE_DURATION,release=RELEASE_TAIL,onBeat,leadTime=.03,softAttack=false}={}){
+async function playPlan(plan,onPlaybackChange,onReady,level,{duration=NOTE_DURATION,release=RELEASE_TAIL,onBeat,leadTime=.03}={}){
  stop();const request=generation;
  context??=new AudioContext();
  await context.resume();
@@ -61,15 +61,10 @@ async function playPlan(plan,onPlaybackChange,onReady,level,{duration=NOTE_DURAT
  source.buffer=buffers.get(sampleMidi(midi));
  if(midi<48)source.playbackRate.value=.5;
  const noteLevel=plan[i].level??level,noteDuration=plan[i].duration??duration,noteRelease=plan[i].release??release;
- if(softAttack)gain.gain.value=0;
  source.connect(gain);gain.connect(context.destination);
  // Preserve the recorded piano's natural decay; soften its attack and release.
  gain.gain.setValueAtTime(0,t);
- if(softAttack&&gain.gain.setValueCurveAtTime){
- // Ease both ends of the attack instead of exposing the sample's first transient.
- const curve=Float32Array.from({length:65},(_,i)=>noteLevel*(1-Math.cos(Math.PI*i/64))/2);
- gain.gain.setValueCurveAtTime(curve,t,.04);
- }else gain.gain.linearRampToValueAtTime(noteLevel,t+(softAttack ? .04 : .015));
+ gain.gain.linearRampToValueAtTime(noteLevel,t+.015);
  gain.gain.setValueAtTime(noteLevel,t+Math.max(.02,noteDuration-.3));
  // Exponential release falls to -80 dB before the final silent stop.
  gain.gain.exponentialRampToValueAtTime(.35*noteLevel,t+noteDuration);
