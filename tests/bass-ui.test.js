@@ -91,3 +91,18 @@ test('numbered chord buttons audition one harmony, highlight its original positi
  click(w,'stop');full.slice(4).forEach(fn=>fn());await flush();await w.happyDOM.close();
  }
 });
+
+test('answer slots replay their entered note and octave, stay selected for editing, and leave scoring unchanged',async()=>{
+ for(const guided of [false,true]){
+ const w=setup({},false,guided),d=w.document,practice=()=>guided?course(w).practice:state(w);
+ d.querySelector('[data-bass-slot="2"]').click();await flush();assert.equal(w.notes.length,0);assert.equal(practice().current.active,2);
+ await enter(w,[36,48,43,55]);const snapshot=structuredClone(practice());
+ for(let i=0;i<4;i++){
+ const count=w.notes.length;d.querySelector(`[data-bass-slot="${i}"]`).click();await flush();assert.equal(w.notes.length,count+1);assert.equal(w.notes.at(-1).playbackRate.value,[36,48,43,55][i]<48?.5:1);
+ assert.equal(d.querySelector(`[data-bass-slot="${i}"]`).getAttribute('aria-pressed'),'true');assert.deepEqual(practice().current.answer,snapshot.current.answer);assert.equal(practice().current.active,i);assert.equal(practice().current.attempts,0);assert.equal(practice().current.usedBassOnly,false);assert.deepEqual(practice().stats,snapshot.stats);assert.ok(d.querySelector('#bass-insert').disabled);
+ }
+ // A new key remains an audition until inserted into the selected earlier slot.
+ d.querySelector('[data-bass-slot="1"]').click();await flush();d.querySelector('[data-bass-key="50"]').click();await flush();assert.equal(practice().current.answer[1],48);click(w,'insert');assert.equal(practice().current.answer[1],50);assert.equal(practice().current.active,2);
+ click(w,'full');await flush();await enter(w,bassChords(practice().current.q).map(c=>c.bass));click(w,'check');const checked=structuredClone(practice());d.querySelector('[data-bass-slot="0"]').click();await flush();assert.deepEqual(practice().current.result,checked.current.result);assert.deepEqual(practice().stats,checked.stats);assert.equal(practice().current.attempts,checked.current.attempts);await w.happyDOM.close();
+ }
+});
