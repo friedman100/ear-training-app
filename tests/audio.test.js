@@ -58,3 +58,10 @@ test('sampled piano is softened on initial and repeated playback with a gentle o
  }
  }finally{Object.assign(globalThis,original);}
 });
+
+test('bass keyboard preview has short lookahead and fades an interrupted sounding note',async()=>{
+ const original={AudioContext:globalThis.AudioContext,window:globalThis.window,fetch:globalThis.fetch,setTimeout:globalThis.setTimeout};let ctx;const notes=[],events=[],delays=[];
+ globalThis.window={PIANO_SAMPLES:{48:'sample',50:'sample'}};globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)});globalThis.setTimeout=(fn,ms)=>{delays.push(ms);queueMicrotask(fn);return 1;};
+ globalThis.AudioContext=class{currentTime=10;destination={};constructor(){ctx=this;}resume(){return Promise.resolve();}decodeAudioData(){return Promise.resolve({});}createBufferSource(){const n={connect(){},playbackRate:{value:1},start(t){this.startAt=t;},stop(t){this.stopAt=t;}};notes.push(n);return n;}createGain(){return {connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(v,t){events.push(['ramp',v,t]);},exponentialRampToValueAtTime(){},cancelAndHoldAtTime(t){events.push(['hold',t]);}}};}};
+ try{const audio=await import('../src/audio.js?interactive-bass-test');await audio.playBassPreview(36);assert.equal(notes[0].startAt,10.005);assert.equal(notes[0].playbackRate.value,.5);assert.equal(delays[0],5);ctx.currentTime=10.2;audio.stop({fadeMs:20});assert.deepEqual(events.at(-2),['hold',10.2]);assert.equal(events.at(-1)[0],'ramp');assert.equal(events.at(-1)[1],0);assert.ok(Math.abs(events.at(-1)[2]-10.22)<1e-8);assert.ok(Math.abs(notes[0].stopAt-10.22)<1e-8);await audio.playBassPreview(50);assert.ok(Math.abs(notes[1].startAt-10.205)<1e-8);}finally{Object.assign(globalThis,original);}
+});

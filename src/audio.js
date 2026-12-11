@@ -8,7 +8,16 @@ let context;
 const buffers=new Map();
 let sources=[];
 let generation=0;
-export function stop(){generation++;sources.forEach(s=>{try{s.stop();}catch{}});sources=[];}
+export function stop({fadeMs=0}={}){
+ generation++;const now=context?.currentTime??0;
+ sources.forEach(({source,gain,startAt,endAt})=>{try{
+ if(fadeMs>0&&startAt<=now&&endAt>now){const end=Math.min(endAt,now+fadeMs/1000);
+ if(gain.gain.cancelAndHoldAtTime)gain.gain.cancelAndHoldAtTime(now);
+ else{const value=gain.gain.value;gain.gain.cancelScheduledValues?.(now);gain.gain.setValueAtTime(value??0,now);}
+ gain.gain.linearRampToValueAtTime(0,end);source.stop(end);
+ }else source.stop();
+ }catch{}});sources=[];
+}
 export async function play(start,end,onPlaybackChange=()=>{},onSecondNote=()=>{},type='ascending'){
  return playPlan(playbackPlan(start,end,type,NOTE_DURATION+NOTE_GAP),onPlaybackChange,onSecondNote,type==='harmonic'?.7:1);
 }
@@ -19,6 +28,10 @@ export function playChord(notes,broken=false,onPlaybackChange=()=>{},onReady=()=
 export function playBassSequence(plan,onPlaybackChange=()=>{},onBeat=()=>{}){
  return playPlan(plan,onPlaybackChange,()=>{},1,{duration:1.3,release:.35,onBeat});
 }
+// Short lookahead for interactive keys; the progression scheduler keeps its timing.
+export function playBassPreview(midi,onPlaybackChange=()=>{}){
+ return playPlan([{midi,offset:0,level:.75}],onPlaybackChange,()=>{},1,{duration:1.3,release:.35,leadTime:.005});
+}
 export function playSongSequence(plan,spacing,onPlaybackChange=()=>{}){
  return playPlan(plan,onPlaybackChange,()=>{},1,{duration:Math.max(.4,spacing-.3),release:.35});
 }
@@ -26,7 +39,7 @@ export function playReferenceSequence(plan,onPlaybackChange=()=>{}){
  if(!plan.length)throw Error('Empty reference');
  return playPlan(plan,onPlaybackChange,()=>{},.8);
 }
-async function playPlan(plan,onPlaybackChange,onReady,level,{duration=NOTE_DURATION,release=RELEASE_TAIL,onBeat}={}){
+async function playPlan(plan,onPlaybackChange,onReady,level,{duration=NOTE_DURATION,release=RELEASE_TAIL,onBeat,leadTime=.03}={}){
  stop();const request=generation;
  context??=new AudioContext();
  await context.resume();
@@ -40,7 +53,7 @@ async function playPlan(plan,onPlaybackChange,onReady,level,{duration=NOTE_DURAT
  buffers.set(midi,await context.decodeAudioData(await response.arrayBuffer()));
  }));
  if(request!==generation)return;
- const time=context.currentTime+.03;
+ const time=context.currentTime+leadTime;
  const endOffset=Math.max(...plan.map(n=>n.offset+(n.duration??duration)+(n.release??release)));
  const lastEnding=plan.findLastIndex(n=>n.offset+(n.duration??duration)+(n.release??release)===endOffset);
  plan.forEach(({midi,offset},i)=>{
@@ -58,10 +71,10 @@ async function playPlan(plan,onPlaybackChange,onReady,level,{duration=NOTE_DURAT
  gain.gain.exponentialRampToValueAtTime(.0001*noteLevel,t+noteDuration+noteRelease-.02);
  gain.gain.linearRampToValueAtTime(0,t+noteDuration+noteRelease);
  if(i===lastEnding)source.onended=()=>{if(request===generation)onPlaybackChange(false);};
- source.start(t);source.stop(t+noteDuration+noteRelease);sources.push(source);
+ source.start(t);source.stop(t+noteDuration+noteRelease);sources.push({source,gain,startAt:t,endAt:t+noteDuration+noteRelease});
  });
- if(onBeat)[...new Set(plan.map(note=>note.offset))].forEach((offset,i)=>setTimeout(()=>{if(request===generation)onBeat(i);},Math.round((.03+offset)*1000)));
- setTimeout(()=>{if(request===generation)onPlaybackChange(true);},30);
- setTimeout(()=>{if(request===generation)onReady();},Math.round((.03+(plan[1]?.offset??0))*1000));
+ if(onBeat)[...new Set(plan.map(note=>note.offset))].forEach((offset,i)=>setTimeout(()=>{if(request===generation)onBeat(i);},Math.round((leadTime+offset)*1000)));
+ setTimeout(()=>{if(request===generation)onPlaybackChange(true);},Math.round(leadTime*1000));
+ setTimeout(()=>{if(request===generation)onReady();},Math.round((leadTime+(plan[1]?.offset??0))*1000));
  await new Promise(resolve=>setTimeout(resolve,Math.round((endOffset+.05)*1000)));
 }

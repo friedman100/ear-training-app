@@ -106,3 +106,8 @@ test('answer slots replay their entered note and octave, stay selected for editi
  click(w,'full');await flush();await enter(w,bassChords(practice().current.q).map(c=>c.bass));click(w,'check');const checked=structuredClone(practice());d.querySelector('[data-bass-slot="0"]').click();await flush();assert.deepEqual(practice().current.result,checked.current.result);assert.deepEqual(practice().stats,checked.stats);assert.equal(practice().current.attempts,checked.current.attempts);await w.happyDOM.close();
  }
 });
+
+test('rapid keyboard auditions keep existing keys, focus and scroll without changing the answer',async()=>{
+ const w=setup(),d=w.document,key=d.querySelector('[data-bass-key="48"]'),keyboard=d.querySelector('.bass-keyboard-scroll'),slot=d.querySelector('[data-bass-slot="0"]'),before=w.localStorage.getItem(BASS_KEY);
+ keyboard.scrollLeft=125;key.focus();key.click();d.querySelector('[data-bass-key="50"]').click();await flush();assert.equal(d.querySelector('[data-bass-key="48"]'),key);assert.equal(d.querySelector('.bass-keyboard-scroll'),keyboard);assert.equal(d.querySelector('[data-bass-slot="0"]'),slot);assert.equal(d.activeElement,key);assert.equal(keyboard.scrollLeft,125);assert.equal(w.localStorage.getItem(BASS_KEY),before);assert.equal(d.querySelector('[data-bass-key="50"]').getAttribute('aria-pressed'),'true');assert.equal(d.querySelector('#bass-insert').disabled,false);await w.happyDOM.close();
+});
