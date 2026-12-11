@@ -2,28 +2,30 @@ import {createPitchChart} from '../shared/pitch-chart.js';
 import {detectPitch} from '../../public/sing-back/pitch.js';
 import {playReferenceSequence,stop} from '../../src/audio.js';
 import {name} from '../harmonic-separation/logic.js';
-import {QUALITIES,newChord,createChordAttempt} from './logic.js';
-const $=id=>document.getElementById(id),attempt=createChordAttempt(),positions=['הנמוך','האמצעי','הגבוה'];
+import {QUALITIES,SEVENTH_QUALITIES,newChord,newSeventhChord,createChordAttempt} from './logic.js';
+const seventh=document.documentElement.dataset.chordFamily==='sevenths',qualities=seventh?SEVENTH_QUALITIES:QUALITIES,generateChord=seventh?newSeventhChord:newChord;
+const $=id=>document.getElementById(id),attempt=createChordAttempt(seventh?4:3),positions=seventh?['הנמוך','השני','השלישי','הגבוה']:['הנמוך','האמצעי','הגבוה'];
+const numberLabel=seventh?'ארבעת':'שלושת';
 const pitchChart=createPitchChart(document);let chartTarget='';
 let chord,heard=false,mic=false,pending=false,permission=0,context,stream,input,analyser,raf,lastFrame=0,playing=false,blocked=0,playId=0;
 function reading(text='מקשיב…'){pitchChart.update(null,performance.now());$('feedback').textContent=text;$('needle').hidden=true;$('hold').style.width='0%';$('note').textContent='—';$('meter').setAttribute('aria-valuenow','0');}
 function draw(){
  const key=chord.notes.join(',')+'|'+attempt.index;if(key!==chartTarget){chartTarget=key;pitchChart.reset(name(chord.notes[attempt.index]));}
- $('gauge-target').textContent=attempt.complete?'כל הכבוד! שרתם את שלושת הצלילים':`עכשיו שרים את הצליל ${positions[attempt.index]}`;
- $('chord-name').textContent=`${name(chord.notes[0])} · ${QUALITIES[chord.type].label}`;
+ $('gauge-target').textContent=attempt.complete?`כל הכבוד! שרתם את ${numberLabel} הצלילים`:`עכשיו שרים את הצליל ${positions[attempt.index]}`;
+ $('chord-name').textContent=`${name(chord.notes[0])} · ${qualities[chord.type].label}`;
  $('chord-steps').innerHTML=chord.notes.map((n,i)=>`<li class="${i<attempt.index||i===attempt.index&&attempt.matched?'done':i===attempt.index?'active':''}" ${i===attempt.index?'aria-current="step"':''}><span>${i+1}. ${positions[i]}</span><strong>${name(n)}</strong>${i<attempt.index||i===attempt.index&&attempt.matched?'✓':''}</li>`).join('');
 }
 function closeDialog(){if($('matched-dialog').open)$('matched-dialog').close();}
 function cancelAudio(){playId++;stop();playing=false;blocked=0;attempt.clearReading();$('play-state').textContent=heard?'מוכנים לשיר':'הקשיבו לאקורד לפני השירה';}
-function choose(){cancelAudio();closeDialog();chord=newChord($('range').value,$('quality').value,chord?.notes[0]);heard=false;attempt.reset();reading('הקשיבו לאקורד לפני השירה');draw();}
+function choose(){cancelAudio();closeDialog();chord=generateChord($('range').value,$('quality').value,chord?.notes[0]);heard=false;attempt.reset();reading('הקשיבו לאקורד לפני השירה');draw();}
 async function play(kind){
  cancelAudio();closeDialog();const id=playId;playing=true;blocked=Infinity;reading('הקשיבו לפסנתר…');$('error').textContent='';$('play-state').textContent='מנגן — זיהוי השירה מושהה';
  const notes=kind==='single'?[chord.notes[attempt.index]]:chord.notes;
- try{await playReferenceSequence(notes.map((midi,i)=>({midi,offset:kind==='broken'?i*1.5:0,duration:2,release:.5,level:notes.length===3&&kind==='together'?.38:.65})));if(id===playId)heard=true;}
+ try{await playReferenceSequence(notes.map((midi,i)=>({midi,offset:kind==='broken'?i*1.5:0,duration:2,release:.5,level:notes.length>1&&kind==='together'?(seventh?.32:.38):.65})));if(id===playId)heard=true;}
  catch{if(id===playId)$('error').textContent='לא ניתן להשמיע פסנתר. בדקו חיבור ונסו שוב.';}
  finally{if(id===playId){playing=false;blocked=performance.now()+450;attempt.clearReading();$('play-state').textContent='הצליל דועך — עוד רגע שרים';}}
 }
-function success(){draw();$('feedback').textContent='✓ שרתם נכון את הצליל '+positions[attempt.index];$('matched-title').textContent=attempt.complete?'מעולה! שרתם את כל האקורד':'כל הכבוד! שרתם נכון';$('matched-detail').textContent=attempt.complete?'הצלחתם לשיר את שלושת הצלילים, מהנמוך לגבוה.':`עכשיו שרים את הצליל ${positions[attempt.index+1]}.`;$('matched-next').textContent=attempt.complete?'לאקורד הבא ←':`לצליל ${positions[attempt.index+1]} ←`;$('matched-dialog').showModal();$('matched-next').focus();}
+function success(){draw();$('feedback').textContent='✓ שרתם נכון את הצליל '+positions[attempt.index];$('matched-title').textContent=attempt.complete?'מעולה! שרתם את כל האקורד':'כל הכבוד! שרתם נכון';$('matched-detail').textContent=attempt.complete?`הצלחתם לשיר את ${numberLabel} הצלילים, מהנמוך לגבוה.`:`עכשיו שרים את הצליל ${positions[attempt.index+1]}.`;$('matched-next').textContent=attempt.complete?'לאקורד הבא ←':`לצליל ${positions[attempt.index+1]} ←`;$('matched-dialog').showModal();$('matched-next').focus();}
 function tick(time){
  if(!mic)return;raf=requestAnimationFrame(tick);if(time-lastFrame<50)return;lastFrame=time;
  if($('matched-dialog').open||attempt.matched)return;
