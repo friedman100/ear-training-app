@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BASS_KEY,BASS_PATTERNS,BASS_BEAT,bassChords,bassPlan,bassAnswerPlan,keyboardNotes,makeBassQuestion,checkBass,initialBass,newBassRound,submitBass,finishBass,loadBass} from '../src/bass.js';
+import {BASS_KEY,BASS_PATTERNS,BASS_BEAT,bassChords,bassPlan,bassChordPlan,bassAnswerPlan,keyboardNotes,makeBassQuestion,checkBass,initialBass,newBassRound,submitBass,finishBass,loadBass} from '../src/bass.js';
 test('all curated progressions in every key have matching root basses and identical isolated-bass timing',()=>{
  for(let patternIndex=0;patternIndex<BASS_PATTERNS.length;patternIndex++)for(let key=0;key<12;key++){
  const q={patternIndex,key},chords=bassChords(q),full=bassPlan(q),only=bassPlan(q,true);
@@ -36,4 +36,10 @@ test('guided course balances patterns, varies keys, prevents duplicates and pres
  const guided=newGuidedBass();guided.practice.current=newBassRound(guided.questions[0]);const storage={getItem:key=>key===BASS_GUIDED_KEY?JSON.stringify(guided):JSON.stringify(legacy)};
  assert.deepEqual(loadGuidedBass(storage),guided);assert.deepEqual(loadBass(storage),legacy);
  const invalid=structuredClone(guided);invalid.completed=3;assert.equal(loadGuidedBass({getItem:()=>JSON.stringify(invalid)}).completed,0);
+});
+
+test('individual chord auditions match every original bass and harmony without preceding beats',()=>{
+ for(let patternIndex=0;patternIndex<BASS_PATTERNS.length;patternIndex++)for(let key=0;key<12;key++)for(let i=0;i<4;i++){
+ const q={patternIndex,key},c=bassChords(q)[i],p=bassChordPlan(q,i);assert.deepEqual(p.map(n=>n.midi),[c.bass,...c.notes]);assert.ok(p.every(n=>n.offset===0));assert.deepEqual(p.map(n=>n.level),[.75,.32,.32,.32]);}
+ for(const i of [-1,4,.5,null])assert.throws(()=>bassChordPlan({patternIndex:0,key:0},i));
 });

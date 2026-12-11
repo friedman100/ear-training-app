@@ -71,3 +71,23 @@ test('guided bass requires ten solved progressions, allows help and retries, sur
  assert.ok(d.querySelector('.bass-course-success'));assert.equal(d.querySelector('#bass-next'),null);assert.equal(course(w).practice.stats.first,9);assert.equal(course(w).practice.stats.assisted,10);assert.equal(state(w).stats.completed,4);
  click(w,'continue-free');assert.equal(d.querySelector('#bass-free').className,'selected');click(w,'guided');assert.ok(d.querySelector('.bass-course-success'));await w.happyDOM.close();
 });
+
+test('numbered chord buttons audition one harmony, highlight its original position and preserve answers and stats in both modes',async()=>{
+ for(const guided of [false,true]){
+ const w=setup({},true,guided),d=w.document,snapshot=()=>JSON.stringify(Object.fromEntries([BASS_KEY,BASS_GUIDED_KEY,BASS_MODE_KEY].map(k=>[k,w.localStorage.getItem(k)]))),before=snapshot();
+ assert.equal(d.querySelectorAll('button[data-bass-chord]').length,4);
+ for(let i=0;i<4;i++){
+ const n=w.notes.length;d.querySelector(`[data-bass-chord="${i}"]`).click();await flush();assert.equal(w.notes.length,n+4);assert.ok(w.notes.slice(-4).every(n=>n.t===.03));assert.equal(w.notes.slice(-4).filter(n=>n.playbackRate.value===.5).length,1);
+ const timers=w.audioTimers.splice(0);timers[0]();timers[1]();assert.equal(d.querySelector('.bass-beats .active').dataset.bassChord,String(i));assert.equal(d.querySelector(`[data-bass-chord="${i}"]`).getAttribute('aria-pressed'),'true');assert.equal(d.querySelector('#bass-stop').disabled,false);
+ assert.equal(snapshot(),before);assert.equal(d.querySelectorAll('.bass-solution').length,0);assert.equal(d.querySelector('[data-bass-slot="0"]').getAttribute('aria-pressed'),'true');
+ timers.slice(2).forEach(fn=>fn());await flush();assert.equal(d.querySelectorAll('.bass-beats .active').length,0);
+ }
+ // Interrupt the whole progression with the fourth chord; stale beats cannot change its highlight.
+ click(w,'full');await flush();const stale=w.audioTimers.splice(0),stops=w.stops;d.querySelector('[data-bass-chord="3"]').click();await flush();assert.equal(w.stops,stops+20);
+ const current=w.audioTimers.splice(0);current[0]();current[1]();stale.forEach(fn=>fn());await flush();assert.equal(d.querySelector('.bass-beats .active').dataset.bassChord,'3');assert.equal(snapshot(),before);
+ click(w,'stop');current.slice(2).forEach(fn=>fn());await flush();assert.equal(d.querySelectorAll('.bass-beats .active').length,0);
+ // Original full-progression beat animation still walks through all four numbered buttons.
+ click(w,'full');await flush();const full=w.audioTimers.splice(0);for(let i=0;i<4;i++){full[i]();assert.equal(d.querySelector('.bass-beats .active').dataset.bassChord,String(i));}
+ click(w,'stop');full.slice(4).forEach(fn=>fn());await flush();await w.happyDOM.close();
+ }
+});

@@ -1,6 +1,6 @@
 import {renderBassKeyboard} from './bass-keyboard.js';
 import {BASS_GUIDED_KEY,BASS_MODE_KEY,BASS_GOAL,loadGuidedBass,loadBassMode} from './bass-course.js';
-import {BASS_KEY,bassChords,bassPlan,bassAnswerPlan,noteName,LETTER_NAMES,pc,loadBass,makeBassQuestion,newBassRound,submitBass,finishBass} from './bass.js';
+import {BASS_KEY,bassChords,bassPlan,bassChordPlan,bassAnswerPlan,noteName,LETTER_NAMES,pc,loadBass,makeBassQuestion,newBassRound,submitBass,finishBass} from './bass.js';
 import {playBassSequence,stop} from './audio.js';
 export function createBassScreen({app,storage,navigation,bindNavigation}){
  let freeState=loadBass(storage),guided=loadGuidedBass(storage),mode=loadBassMode(storage);
@@ -18,12 +18,12 @@ export function createBassScreen({app,storage,navigation,bindNavigation}){
  heard=false;save();render();
  }
  function changeMode(value){if(value===mode)return;cancel();save();mode=value;state=mode==='guided'?guided.practice:freeState;previewNote=null;heard=false;save();render();}
- async function listen(kind='full',note=null){
+ async function listen(kind='full',selection=null){
  cancel();busy=true;const request=token;const round=state.current;
- const plan=kind==='key'?[{midi:note,offset:0,level:.75}]:kind==='answer'?bassAnswerPlan(round.answer):bassPlan(round.q,kind==='bass');
+ const plan=kind==='key'?[{midi:selection,offset:0,level:.75}]:kind==='chord'?bassChordPlan(round.q,selection):kind==='answer'?bassAnswerPlan(round.answer):bassPlan(round.q,kind==='bass');
  render();
  try{
- await playBassSequence(plan,value=>{if(request!==token||!visible)return;playing=value;if(value&&(kind==='full'||kind==='bass')){heard=true;if(kind==='bass'&&!state.current.usedBassOnly){state.current.usedBassOnly=true;if(state.current.recorded){state.stats.assisted++;if(state.stats.last)state.stats.last.usedBassOnly=true;}save();}}render();},index=>{if(request===token&&visible&&kind!=='key'){beat=index;render();}});
+ await playBassSequence(plan,value=>{if(request!==token||!visible)return;playing=value;if(value&&(kind==='full'||kind==='bass')){heard=true;if(kind==='bass'&&!state.current.usedBassOnly){state.current.usedBassOnly=true;if(state.current.recorded){state.stats.assisted++;if(state.stats.last)state.stats.last.usedBassOnly=true;}save();}}render();},index=>{if(request===token&&visible&&kind!=='key'){beat=kind==='chord'?selection:index;render();}});
  }catch{if(request===token)notice='לא הצלחנו להשמיע. בדקו את עוצמת המדיה ונסו שוב.';}
  finally{if(request===token&&visible){busy=false;playing=false;beat=-1;render();}}
  }
@@ -36,7 +36,7 @@ export function createBassScreen({app,storage,navigation,bindNavigation}){
  ${mode==='guided'?`<section class="bass-course-progress" aria-label="התקדמות במסלול הבס"><div><strong>פתרתם ${guided.completed} מתוך ${BASS_GOAL} מהלכים</strong><span>אפשר להיעזר בבס בלבד ולתקן כמה שצריך. ההתקדמות נשמרת.</span></div><div class="track" role="progressbar" aria-label="מהלכים פתורים" aria-valuemin="0" aria-valuemax="${BASS_GOAL}" aria-valuenow="${guided.completed}"><i style="width:${100*guided.completed/BASS_GOAL}%"></i></div></section>`:'<p class="bass-free-note">תרגול חופשי ללא הגבלה. ההתקדמות במסלול המודרך נשמרת בנפרד.</p>'}
  ${complete?`<section class="panel bass-course-success" role="status"><h2>כל הכבוד! השלמתם את מסלול הוצאת הבס משמיעה</h2><p>פתרתם את כל עשרת המהלכים. אפשר להמשיך לתרגל בקצב שלכם.</p>${button('continue-free','ממשיכים לתרגול חופשי','next')}</section>`:''}
  <section class="panel bass-practice ${playing?'is-playing':''}"><div class="card-top"><span class="badge">ארבעה אקורדים · ארבעה צלילי בס</span><span class="muted">פסנתר · בקצב שלכם</span></div>
- <div class="bass-beats" aria-label="מיקום במהלך">${[0,1,2,3].map(i=>`<span class="${beat===i?'active':''}">${i+1}</span>`).join('')}</div>
+ <div class="bass-beats" aria-label="מיקום במהלך">${[0,1,2,3].map(i=>`<button type="button" data-bass-chord="${i}" aria-label="השמע אקורד ${i+1}" aria-pressed="${beat===i}" class="${beat===i?'active':''}">${i+1}</button>`).join('')}</div><p class="bass-chord-hint">לחצו על מספר להאזנה לאקורד בודד.</p>
  <div class="bass-listen-actions">${button('full',busy&&playing?'▶ השמע מהתחלה':'▶ השמע מהלך מלא','play')}${button('stop','<span aria-hidden="true">■</span> עצור השמעה','bass-stop',!busy)}${button('only','השמע בס בלבד','bass-secondary')}</div>
  <p class="bass-help">לחיצה על קליד משמיעה אותו בלבד. מצאתם את הצליל? לחצו על „הכנס למשבצת”. אפשר לחפש גם בגיטרה. אותו צליל באוקטבה אחרת מתקבל.</p>
  <div class="bass-slots" aria-label="ארבעת צלילי הבס — לפי סדר ההשמעה">${r.answer.map((midi,i)=>`<button data-bass-slot="${i}" aria-pressed="${r.active===i}" aria-label="צליל ${i+1}${midi===null?'':`, ${noteName(midi)}`}" class="bass-slot ${r.active===i?'active':''} ${result?(result.matches[i]?'correct':'wrong'):''}"><small>צליל ${i+1}</small><strong>${midi===null?'?':noteName(midi)}</strong>${midi===null?'':`<span lang="en" dir="ltr">${LETTER_NAMES[pc(midi)]}</span>`}${result?`<span>${result.matches[i]?'✓ נכון':'× נסו שוב'}</span>`:''}</button>`).join('')}</div>
@@ -53,6 +53,7 @@ export function createBassScreen({app,storage,navigation,bindNavigation}){
  bindNavigation();on('guided',()=>changeMode('guided'));on('free',()=>changeMode('free'));on('continue-free',()=>changeMode('free'));on('full',()=>listen());on('only',()=>listen('bass'));on('stop',()=>{cancel();render();});on('answer',()=>{if(filled)listen('answer');});
  on('check',()=>{if(!filled||!heard||solved)return;state=submitBass(state);if(mode==='guided'&&state.current.result.count===4){guided.completed=Math.max(guided.completed,guided.index+1);state=finishBass(state);}save();render();});
  on('reveal',()=>{if(!r.attempts)return;r.revealed=true;save();render();});on('next',()=>{if(mode==='guided'?solved:!!r.result)next();});
+ document.querySelectorAll('[data-bass-chord]').forEach(b=>b.onclick=()=>listen('chord',Number(b.dataset.bassChord)));
  document.querySelectorAll('[data-bass-slot]').forEach(b=>b.onclick=()=>{r.active=Number(b.dataset.bassSlot);previewNote=null;save();render();});
  on('insert',()=>{if(previewNote===null||solved)return;r.answer[r.active]=previewNote;r.active=Math.min(3,r.active+1);r.result=null;previewNote=null;save();render();});
  document.querySelectorAll('[data-bass-key]').forEach(b=>b.onclick=()=>{previewNote=Number(b.dataset.bassKey);listen('key',previewNote);});

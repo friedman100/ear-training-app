@@ -33,6 +33,11 @@ export function bassPlan(q,bassOnly=false){
  ...(!bassOnly?chord.notes.map(midi=>({midi,offset:i*BASS_BEAT,level:.32})):[])
  ]);
 }
+// Audition the exact harmony and bass from one beat of the current progression.
+export function bassChordPlan(q,index){
+ if(!Number.isInteger(index)||index<0||index>3)throw Error('Invalid chord index');
+ return bassPlan(q).filter(note=>note.offset===index*BASS_BEAT).map(note=>({...note,offset:0}));
+}
 export const bassAnswerPlan=answer=>answer.map((midi,i)=>({midi,offset:i*BASS_BEAT,level:.75}));
 export function checkBass(q,answer){
  if(answer.length!==4||answer.some(n=>!Number.isInteger(n)||n<36||n>59))throw Error('Complete four notes');
