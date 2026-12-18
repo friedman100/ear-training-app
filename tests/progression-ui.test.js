@@ -98,13 +98,13 @@ test('bass stage auditions numbered chords and filled slots in both modes withou
 });
 
 test('quality stage offers broken chords and reveals correct scale degrees only after full success',async()=>{
- for(const [patternIndex,expected,keyName] of [[0,'I – V – vi – IV','דו מז׳ור'],[1,'i – VI – III – VII','לה מינור'],[5,'i – VII – VI – V','לה מינור']]){
- let s=initialProgression();s.current=newProgressionRound({patternIndex,key:0});s.current.answer=bassChords(s.current.q).map(c=>c.bass);s=submitProgressionBass(s);
+ for(const [patternIndex,expected,keyName,chordNames,key] of [[0,'I – V – vi – IV','דו מז׳ור','C – G – Am – F',0],[1,'i – VI – III – VII','לה מינור','Am – F – C – G',0],[5,'i – VII – VI – V','לה מינור','Am – G – F – E',0],[5,'i – VII – VI – V','דו דיאז מינור','C♯m – B – A – G♯',4]]){
+ let s=initialProgression();s.current=newProgressionRound({patternIndex,key});s.current.answer=bassChords(s.current.q).map(c=>c.bass);s=submitProgressionBass(s);
  const w=setup({[PROGRESSION_KEY]:JSON.stringify(s)}),d=w.document,before=w.localStorage.getItem(PROGRESSION_KEY);
  assert.equal(d.querySelector('.progression-degree-summary'),null);assert.equal(d.querySelectorAll('[id^="progression-chord-broken-"]').length,4);
  for(let i=0;i<4;i++){const count=w.notes.length;click(w,'chord-broken-'+i);await flush();assert.equal(w.notes.length,count+4);assert.deepEqual(w.notes.slice(-4).map(n=>Number(n.t.toFixed(2))),[.03,.48,.93,1.38]);assert.equal(w.localStorage.getItem(PROGRESSION_KEY),before);}
  const correct=bassChords(s.current.q).map(c=>c.quality),wrong=[...correct];wrong[0]=wrong[0]==='major'?'minor':'major';choose(w,wrong);click(w,'check-quality');assert.equal(d.querySelector('.progression-degree-summary'),null);
- choose(w,correct);click(w,'check-quality');assert.ok(d.querySelector('#progression-success-dialog').open);assert.equal(d.querySelector('#progression-popup-title').textContent,'כל הכבוד - זיהית הכל נכון');assert.equal(d.querySelector('.progression-degrees').textContent,expected);assert.equal(d.querySelector('.progression-degrees').dir,'ltr');assert.ok(d.querySelector('.progression-key').textContent.includes(keyName));assert.equal(stored(w).stats.completed,1);await w.happyDOM.close();
+ choose(w,correct);click(w,'check-quality');assert.ok(d.querySelector('#progression-success-dialog').open);assert.equal(d.querySelector('#progression-popup-title').textContent,'כל הכבוד - זיהית הכל נכון');assert.equal(d.querySelector('.progression-degrees').textContent,expected);assert.equal(d.querySelector('.progression-degrees').dir,'ltr');assert.equal(d.querySelector('.progression-chord-names').textContent,chordNames);assert.equal(d.querySelector('.progression-chord-names').dir,'ltr');assert.equal(d.querySelector('.progression-key strong').textContent,keyName);assert.match(d.querySelector('.progression-key-label').textContent,/סולם המהלך/);assert.equal(stored(w).stats.completed,1);await w.happyDOM.close();
  }
 });
 

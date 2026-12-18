@@ -44,8 +44,8 @@ export function createProgressionScreen({app,storage,navigation,bindNavigation})
  if(status)status.textContent=notice||(!busy?'':playing?`מנגן את המהלך${beat>=0?` · אקורד ${beat+1} מתוך 4`:''}`:'מכין את ההשמעה…');
  }
  function degreeSummary(q){
- const analysis=progressionAnalysis(q);
- return `<section class="progression-degree-summary" aria-label="דרגות המהלך שזוהה"><p>המהלך שזיהית הוא:</p><p class="progression-degrees" dir="ltr" lang="en">${analysis.degrees.join(' – ')}</p><p class="progression-key">בסולם ${analysis.tonic.hebrew} ${analysis.mode==='minor'?'מינור':'מז׳ור'} <span dir="ltr" lang="en">(${analysis.tonic.english})</span></p></section>`;
+ const analysis=progressionAnalysis(q),roots=progressionRootNames(q),chords=bassChords(q).map((c,i)=>roots[i].english+(c.quality==='minor'?'m':''));
+ return `<section class="progression-degree-summary" aria-label="דרגות המהלך שזוהה"><p>המהלך שזיהית הוא:</p><p class="progression-degrees" dir="ltr" lang="en">${analysis.degrees.join(' – ')}</p><p class="progression-chord-names" dir="ltr" lang="en" aria-label="שמות האקורדים לפי הסדר">${chords.join(' – ')}</p><p class="progression-key"><span class="progression-key-label">סולם המהלך:</span><strong>${analysis.tonic.hebrew} ${analysis.mode==='minor'?'מינור':'מז׳ור'}</strong><span dir="ltr" lang="en">(${analysis.tonic.english} ${analysis.mode})</span></p></section>`;
  }
  function render(){
  if(!visible)return;if(!state.current){next();return;}
@@ -82,7 +82,7 @@ export function createProgressionScreen({app,storage,navigation,bindNavigation})
  document.querySelectorAll('[data-progression-quality]').forEach(b=>b.onclick=()=>{if(bassStage||r.completed)return;const [index,value]=b.dataset.progressionQuality.split(':');r.qualities[Number(index)]=value;r.qualityResult=null;save();render();});
  if(!bassStage)for(let i=0;i<4;i++){on('chord-'+i,()=>listen('chord',i));on('chord-broken-'+i,()=>listen('chord-broken',i));document.getElementById('progression-chord-'+i)?.setAttribute('aria-label',`השמע אקורד ${i+1}`);document.getElementById('progression-chord-broken-'+i)?.setAttribute('aria-label',`השמע אקורד ${i+1} מפורק`);}
  on('popup-next',()=>{if(courseComplete)changeMode('free');else advance();});on('popup-listen',()=>{if(busy){cancel();paintPopup();}else listen('popup');});
- const dialog=document.getElementById('progression-success-dialog');if(dialog){dialog.addEventListener('cancel',event=>{event.preventDefault();dismissSuccess();});dialog.showModal();paintPopup();document.getElementById('progression-popup-next')?.focus();}
+ const dialog=document.getElementById('progression-success-dialog');if(dialog){dialog.addEventListener('cancel',event=>{event.preventDefault();dismissSuccess();});dialog.showModal();paintPopup();document.getElementById('progression-popup-next')?.focus({preventScroll:true});}
  }
  return {show(){visible=true;render();revealQualityWorkspace();},hide(){visible=false;successOpen=false;cancel();}};
 }
