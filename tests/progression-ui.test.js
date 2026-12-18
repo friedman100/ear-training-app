@@ -93,7 +93,7 @@ test('bass stage auditions numbered chords and filled slots in both modes withou
  await enter(a,[36,48,43,55]);const round=structuredClone(current().current),stats=structuredClone(current().stats);
  for(let i=0;i<4;i++){const count=a.notes.length;ad.querySelector(`[data-progression-slot="${i}"]`).click();await flush();assert.equal(a.notes.length,count+1);assert.equal(a.notes.at(-1).playbackRate.value,[36,48,43,55][i]<48?.5:1);assert.equal(ad.querySelector(`[data-progression-slot="${i}"]`).getAttribute('aria-pressed'),'true');assert.deepEqual(current().current.answer,round.answer);assert.equal(current().current.stage,'bass');assert.deepEqual(current().stats,stats);assert.ok(ad.querySelector('#progression-insert').disabled);}
  ad.querySelector('[data-progression-slot="1"]').click();await flush();ad.querySelector('[data-progression-key="50"]').click();await flush();click(a,'insert');assert.equal(current().current.answer[1],50);
- click(a,'full');await flush();await enter(a,bassChords(current().current.q).map(c=>c.bass));click(a,'check-bass');assert.equal(current().current.stage,'qualities');assert.equal(ad.querySelectorAll('[data-progression-chord]').length,0);assert.ok(ad.querySelector('#progression-chord-0'));await a.happyDOM.close();
+ click(a,'full');await flush();await enter(a,bassChords(current().current.q).map(c=>c.bass));click(a,'check-bass');assert.equal(current().current.stage,'qualities');assert.equal(ad.querySelectorAll('[data-progression-chord]').length,4);assert.ok(ad.querySelector('#progression-chord-0'));await a.happyDOM.close();
  }
 });
 
@@ -115,4 +115,14 @@ test('popup replay and stop keep the same modal open, preserve scoring and cance
  const timers=w.audioTimers.splice(0);timers.slice(0,5).forEach(fn=>fn());assert.match(d.querySelector('#progression-popup-audio-status').textContent,/אקורד 4/);assert.equal(d.activeElement,replay);assert.equal(d.querySelector('#progression-success-dialog'),popup);assert.equal(w.localStorage.getItem(PROGRESSION_KEY),saved);
  const stops=w.stops;replay.click();assert.equal(w.stops,stops+16);assert.match(replay.textContent,/האזן שוב/);assert.ok(popup.open);timers.slice(5).forEach(fn=>fn());await flush();assert.ok(popup.open);
  replay.click();await flush();assert.equal(w.notes.length,32);const pending=w.audioTimers.splice(0);click(w,'popup-next');assert.equal(d.querySelector('#progression-success-dialog'),null);assert.equal(stored(w).current.stage,'bass');pending.forEach(fn=>fn());await flush();assert.equal(d.querySelector('#progression-success-dialog'),null);assert.equal(stored(w).stats.completed,1);await w.happyDOM.close();
+});
+
+test('quality-stage numbered buttons play each original chord and highlight it without modifying choices in both modes',async()=>{
+ for(const guided of [false,true]){
+ const g=newGuidedProgression(),q=guided?g.questions[0]:{patternIndex:0,key:0};let s=initialProgression();s.current=newProgressionRound(q);s.current.answer=bassChords(q).map(c=>c.bass);s=submitProgressionBass(s);g.practice=s;
+ const key=guided?PROGRESSION_GUIDED_KEY:PROGRESSION_KEY,w=setup({[key]:JSON.stringify(guided?g:s)},true,guided),d=w.document,before=w.localStorage.getItem(key);
+ assert.equal(d.querySelectorAll('[data-progression-quality]').length,8);assert.equal(d.querySelectorAll('.bass-beats button').length,4);
+ for(let i=0;i<4;i++){const count=w.notes.length;d.querySelector(`[data-progression-chord="${i}"]`).click();await flush();assert.equal(w.notes.length,count+4);assert.ok(w.notes.slice(-4).every(n=>n.t===.03));const timers=w.audioTimers.splice(0);timers[0]();timers[1]();assert.equal(d.querySelector('.bass-beats .active').dataset.progressionChord,String(i));assert.equal(d.querySelector(`[data-progression-chord="${i}"]`).getAttribute('aria-pressed'),'true');assert.equal(w.localStorage.getItem(key),before);timers.slice(2).forEach(fn=>fn());await flush();assert.equal(d.querySelectorAll('.bass-beats .active').length,0);}
+ await w.happyDOM.close();
+ }
 });
