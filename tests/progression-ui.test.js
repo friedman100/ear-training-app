@@ -71,12 +71,12 @@ test('guided progression counts ten complete two-stage rounds, persists through 
  assert.equal(d.querySelector('#progression-popup-title').textContent,'כל הכבוד - זיהית הכל נכון');assert.match(d.querySelector('#progression-popup-description').textContent,/עשרת/);click(w,'popup-next');assert.equal(d.querySelector('#progression-free').className,'selected');click(w,'guided');assert.ok(d.querySelector('.bass-course-success'));await w.happyDOM.close();
 });
 
-test('success popup offers next immediately, can be dismissed for listening, and never opens after a wrong answer',async()=>{
+test('success popup offers replay and next, supports Escape, and never opens after a wrong answer',async()=>{
  let s=initialProgression();s.current=newProgressionRound({patternIndex:0,key:0});s.current.answer=bassChords(s.current.q).map(c=>c.bass);s=submitProgressionBass(s);
  const w=setup({[PROGRESSION_KEY]:JSON.stringify(s)}),d=w.document;
  choose(w,['minor','major','minor','major']);click(w,'check-quality');assert.equal(d.querySelector('#progression-success-dialog'),null);
  choose(w,['major','major','minor','major']);click(w,'check-quality');assert.ok(d.querySelector('#progression-success-dialog').open);assert.equal(d.activeElement.id,'progression-popup-next');assert.match(d.querySelector('#progression-popup-next').textContent,/מהלך חדש/);
- click(w,'popup-stay');assert.equal(d.querySelector('#progression-success-dialog'),null);assert.equal(stored(w).stats.completed,1);click(w,'answer');await flush();assert.equal(d.querySelector('#progression-success-dialog'),null);
+ const popup=d.querySelector('#progression-success-dialog'),saved=w.localStorage.getItem(PROGRESSION_KEY);assert.equal(d.querySelector('#progression-popup-stay'),null);click(w,'popup-listen');await flush();assert.equal(d.querySelector('#progression-success-dialog'),popup);assert.ok(popup.open);assert.equal(w.localStorage.getItem(PROGRESSION_KEY),saved);popup.dispatchEvent(new w.Event('cancel',{cancelable:true}));assert.equal(d.querySelector('#progression-success-dialog'),null);assert.equal(stored(w).stats.completed,1);click(w,'answer');await flush();assert.equal(d.querySelector('#progression-success-dialog'),null);
  click(w,'new');click(w,'full');await flush();const chords=bassChords(stored(w).current.q);await enter(w,chords.map(c=>c.bass));click(w,'check-bass');choose(w,chords.map(c=>c.quality));click(w,'check-quality');assert.ok(d.querySelector('#progression-success-dialog').open);click(w,'popup-next');assert.equal(stored(w).current.stage,'bass');assert.equal(stored(w).stats.completed,2);assert.equal(d.querySelector('#progression-success-dialog'),null);await w.happyDOM.close();
 });
 
@@ -106,4 +106,13 @@ test('quality stage offers broken chords and reveals correct scale degrees only 
  const correct=bassChords(s.current.q).map(c=>c.quality),wrong=[...correct];wrong[0]=wrong[0]==='major'?'minor':'major';choose(w,wrong);click(w,'check-quality');assert.equal(d.querySelector('.progression-degree-summary'),null);
  choose(w,correct);click(w,'check-quality');assert.ok(d.querySelector('#progression-success-dialog').open);assert.equal(d.querySelector('#progression-popup-title').textContent,'כל הכבוד - זיהית הכל נכון');assert.equal(d.querySelector('.progression-degrees').textContent,expected);assert.equal(d.querySelector('.progression-degrees').dir,'ltr');assert.ok(d.querySelector('.progression-key').textContent.includes(keyName));assert.equal(stored(w).stats.completed,1);await w.happyDOM.close();
  }
+});
+
+test('popup replay and stop keep the same modal open, preserve scoring and cancel audio on next',async()=>{
+ let s=initialProgression();s.current=newProgressionRound({patternIndex:0,key:0});s.current.answer=bassChords(s.current.q).map(c=>c.bass);s=submitProgressionBass(s);
+ const w=setup({[PROGRESSION_KEY]:JSON.stringify(s)},true),d=w.document;choose(w,['major','major','minor','major']);click(w,'check-quality');
+ const popup=d.querySelector('#progression-success-dialog'),replay=d.querySelector('#progression-popup-listen'),saved=w.localStorage.getItem(PROGRESSION_KEY);replay.focus();replay.click();await flush();assert.equal(w.notes.length,16);assert.equal(d.querySelector('#progression-success-dialog'),popup);assert.ok(popup.open);assert.equal(d.activeElement,replay);
+ const timers=w.audioTimers.splice(0);timers.slice(0,5).forEach(fn=>fn());assert.match(d.querySelector('#progression-popup-audio-status').textContent,/אקורד 4/);assert.equal(d.activeElement,replay);assert.equal(d.querySelector('#progression-success-dialog'),popup);assert.equal(w.localStorage.getItem(PROGRESSION_KEY),saved);
+ const stops=w.stops;replay.click();assert.equal(w.stops,stops+16);assert.match(replay.textContent,/האזן שוב/);assert.ok(popup.open);timers.slice(5).forEach(fn=>fn());await flush();assert.ok(popup.open);
+ replay.click();await flush();assert.equal(w.notes.length,32);const pending=w.audioTimers.splice(0);click(w,'popup-next');assert.equal(d.querySelector('#progression-success-dialog'),null);assert.equal(stored(w).current.stage,'bass');pending.forEach(fn=>fn());await flush();assert.equal(d.querySelector('#progression-success-dialog'),null);assert.equal(stored(w).stats.completed,1);await w.happyDOM.close();
 });
