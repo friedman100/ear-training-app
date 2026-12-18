@@ -12,3 +12,16 @@ export function progressionRootNames(q){
  return {english:LETTERS[letter]+(accidental>0?'♯'.repeat(accidental):'♭'.repeat(-accidental)),hebrew:HEBREW[letter]+(accidental===1?' דיאז':accidental===-1?' במול':''),pitchClass:target};
  });
 }
+
+// Curated minor progressions use the relative minor tonic, not the first chord
+// of an arbitrary progression. Quality controls Roman-numeral case (including V).
+export function progressionAnalysis(q){
+ const pattern=BASS_PATTERNS[q.patternIndex],minor=['pop-minor','minor-descent'].includes(pattern.id);
+ const scale=minor?[9,11,0,2,4,5,7]:NATURALS,romans=['I','II','III','IV','V','VI','VII'];
+ const names=progressionRootNames(q),tonicIndex=pattern.degrees.indexOf(minor?9:0);
+ if(tonicIndex<0)throw Error('Progression requires an explicit tonic');
+ return {tonic:names[tonicIndex],mode:minor?'minor':'major',degrees:pattern.degrees.map((offset,i)=>{
+ const degree=scale.indexOf(offset);if(degree<0)throw Error('Unsupported scale degree');
+ return pattern.qualities[i]==='minor'?romans[degree].toLowerCase():romans[degree];
+ })};
+}

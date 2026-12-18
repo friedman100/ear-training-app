@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BASS_PATTERNS,bassChords,bassPlan} from '../src/bass.js';
-import {PROGRESSION_KEY,initialProgression,newProgressionRound,progressionPlan,submitProgressionBass,submitProgressionQualities,loadProgression} from '../src/progression.js';
+import {PROGRESSION_KEY,initialProgression,newProgressionRound,progressionPlan,progressionChordPlan,submitProgressionBass,submitProgressionQualities,loadProgression} from '../src/progression.js';
 test('all 72 original, isolated and student-built progressions use exact matching root-position voicings and timing',()=>{
  for(let patternIndex=0;patternIndex<BASS_PATTERNS.length;patternIndex++)for(let key=0;key<12;key++){
  const q={patternIndex,key},chords=bassChords(q),qualities=chords.map(c=>c.quality),original=progressionPlan(q);
@@ -44,4 +44,19 @@ test('guided progression course validates saved progress independently from lega
  const storage={getItem:key=>key===PROGRESSION_GUIDED_KEY?JSON.stringify(s):JSON.stringify(legacy)};
  assert.deepEqual(loadGuidedProgression(storage),s);assert.deepEqual(loadProgression(storage),legacy);assert.equal(loadGuidedProgression(storage).completed,0);
  const invalid=structuredClone(s);invalid.completed=1;assert.equal(loadGuidedProgression({getItem:()=>JSON.stringify(invalid)}).completed,0);
+});
+
+test('broken chord playback preserves every original voice and level in ascending order',()=>{
+ for(let patternIndex=0;patternIndex<BASS_PATTERNS.length;patternIndex++)for(let key=0;key<12;key++)for(let index=0;index<4;index++){
+ const q={patternIndex,key},original=progressionPlan(q,null,index),broken=progressionChordPlan(q,index,true);
+ assert.deepEqual(progressionChordPlan(q,index),original);assert.deepEqual(broken.map(n=>n.midi),original.map(n=>n.midi));assert.deepEqual(broken.map(n=>n.level),original.map(n=>n.level));assert.deepEqual(broken.map(n=>n.offset),[0,.45,.9,1.35]);assert.ok(broken.every((n,i)=>!i||n.midi>broken[i-1].midi));
+ }
+});
+test('degree analysis uses explicit major and relative minor tonics and major dominant in minor',async()=>{
+ const {progressionAnalysis}=await import('../src/tonality.js');
+ const degrees=[['I','V','vi','IV'],['i','VI','III','VII'],['I','IV','V','I'],['I','vi','ii','V'],['I','iii','vi','V'],['i','VII','VI','V']];
+ for(let patternIndex=0;patternIndex<6;patternIndex++)for(let key=0;key<12;key++){
+ const a=progressionAnalysis({patternIndex,key}),minor=[1,5].includes(patternIndex);assert.deepEqual(a.degrees,degrees[patternIndex]);assert.equal(a.mode,minor?'minor':'major');assert.equal(a.tonic.pitchClass,(key+(minor?9:0))%12);
+ }
+ assert.equal(progressionAnalysis({patternIndex:0,key:2}).tonic.english,'D');assert.equal(progressionAnalysis({patternIndex:5,key:2}).tonic.english,'B');
 });

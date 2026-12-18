@@ -28,6 +28,11 @@ export function progressionPlan(q,qualities=null,index=null){
  if(!Number.isInteger(index)||index<0||index>3)throw Error('Invalid chord index');
  const offset=plan[index*4].offset;return plan.slice(index*4,index*4+4).map(event=>({...event,offset:event.offset-offset}));
 }
+// Keep the original voicing, bass, volume and ordering when auditioning broken.
+export function progressionChordPlan(q,index,broken=false){
+ const plan=progressionPlan(q,null,index);
+ return broken?plan.map((note,i)=>({...note,offset:i*.45})):plan;
+}
 export function nextProgression(previous=null){return newProgressionRound(makeBassQuestion(Math.random,previous));}
 export function loadProgression(storage){
  try{
