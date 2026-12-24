@@ -30,6 +30,8 @@ jobs:
         run: npm ci
       - name: Test practice logic and audio
         run: npm test
+      - name: Build and check Vercel asset paths
+        run: npm run build:vercel && EXPECTED_BASE=/ node tests/pages.test.js
       - name: Build and test the interface
         run: npm run test:ui
       - name: Test project-site asset paths

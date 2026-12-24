@@ -7,13 +7,15 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build && node scripts/build-melodies.mjs",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node tests/logic.test.js && node tests/session.test.js && node tests/audio.test.js && node tests/singing.test.js && node tests/chords.test.js && node tests/bass.test.js && node tests/progression.test.js && node tests/songs.test.js && node tests/song-player.test.js && node tests/youtube-player.test.js && node tests/references.test.js && node tests/references-audio.test.js",
+    "test": "node tests/logic.test.js && node tests/session.test.js && node tests/audio.test.js && node tests/singing.test.js && node tests/chords.test.js && node tests/bass.test.js && node tests/progression.test.js && node tests/songs.test.js && node tests/song-player.test.js && node tests/youtube-player.test.js && node tests/references.test.js && node tests/references-audio.test.js && node tests/hosting-config.test.js",
     "standalone": "npm run build && node scripts/standalone.mjs",
     "test:ui": "npm run build && node tests/ui.test.js && node tests/chords-ui.test.js && node tests/bass-ui.test.js && node tests/progression-ui.test.js && node tests/songs-ui.test.js && node tests/references-ui.test.js",
     "test:standalone": "npm run standalone && node tests/standalone.test.js",
     "comparison": "node scripts/package-piano-comparison.mjs",
     "test:comparison": "npm run comparison && node tests/comparison.test.js",
-    "test:singing": "node tests/singing.test.js"
+    "test:singing": "node tests/singing.test.js",
+    "build:github": "vite build --mode github && node scripts/build-melodies.mjs",
+    "build:vercel": "vite build --mode vercel && node scripts/build-melodies.mjs"
   },
   "devDependencies": {
     "happy-dom": "^21.0.3",

@@ -232,3 +232,11 @@ npm run standalone
 עשרים ואחת דוגמאות פעילות, כולל פתיחת הריף של Can’t Stop לספטימה קטנה, כולל ״נד נד״ לסקסטה גדולה ו־Fortunate Son לסקסטה קטנה, כולל משפחת סימפסון כרפרנס היחיד לטריטון, כולל מלתעות והפנתר הוורוד לסקונדה קטנה, ובהן התקווה ו־Happy Birthday לסקונדה גדולה, כולל Smoke on the Water, Seven Nation Army ועושה שלום לטרצה קטנה. לטרצה גדולה: אביב של ויוואלדי, When the Saints Go Marching In ופזמון ליקינטון לטרצה גדולה, לצד Bridal Chorus, We Wish You a Merry Christmas, Amazing Grace, Twinkle, התרועה דו–דו–דו–סול, Iris ושנה עברה/שנה באה. שלוש האחרונות תועתקו מהקלטות ההדגמה שאמיר שלח ב־25.10.2026, כולל ההקלטה בכלי של „שנה טובה” וגרסת הפסנתר המלאה שאישר בדף הבדיקה: תווים, מקצב וארטיקולציה בפסנתר; קובץ הקול עצמו אינו מפורסם באתר. [תיעוד מלא, מקורות מוזיקליים ואופן הוספת רפרנס](docs/interval-references.md).
 
 עדכון נוחות התרגול: בכל תרגילי השירה (תו יחיד, זוגות ותבניות חימום) טווח החיווי וההצלחה הוא ±40 סנט; זמני היציבות וסינון רעש נשמרים. בזיהוי סוגי אקורדים השמעה הרמונית מחזיקה 1.4 שניות לפני זנב הדעיכה; השמעה מפורקת נשארת בקצב הקיים. במרווחים הרמוניים מופיע ״השמע מפורק״, שמשמיע את אותו זוג בעלייה בלי לשנות את ההגדרה או לספור ניסיון.
+
+### Hosting on GitHub Pages and Vercel
+
+- `npm run build:github` uses `/ear-training-app/` as the asset base.
+- `npm run build:vercel` uses `/` as the asset base. `vercel.json` selects this command and publishes `dist`.
+- `npm run build` keeps GitHub Pages as the default, and detects Vercel when `VERCEL=1`. Explicit build modes take precedence.
+- Both targets include the singing pages, melody library and local piano/song files. No source audio paths need editing between hosts.
+- Run `node tests/pages.test.js` after a GitHub build, or `EXPECTED_BASE=/ node tests/pages.test.js` after a Vercel build to validate deployed resource paths.
