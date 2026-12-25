@@ -19,20 +19,33 @@ export function createSongScreen({app,storage,navigation,bindNavigation}){
  function cancelPreview(){token++;stop();busy=false;}
  function library(){cancelPreview();player.hide();view='library';successOpen=false;render();}
  function open(song,part){cancelPreview();player.pause();state=openSongPart(state,song,part);loaded='';view='practice';preview=null;successOpen=false;save();render();$('part-title')?.scrollIntoView?.({block:'start'});}
+ function updateKeyAudition(){
+ document.querySelectorAll('[data-song-key]').forEach(key=>{const selected=Number(key.dataset.songKey)===preview;key.classList.toggle('previewed',selected);key.setAttribute('aria-pressed',String(selected));});
+ const status=document.querySelector('.bass-preview-actions [role="status"]');if(status)status.textContent=preview===null?'אפשר להקשיב לכמה קלידים שרוצים לפני שבוחרים.':`הצליל להאזנה: ${noteName(preview)}`;
+ if($('insert'))$('insert').disabled=preview===null;
+ if($('preview-stop'))$('preview-stop').disabled=!busy;
+ }
  async function audition(kind='qualities',midi=null){
  const song=findSong(state.selected.songId),part=findPart(song,state.selected.partId),r=songEntry(state,song.id,part.id).round;
  cancelPreview();player.pause();busy=true;const request=token;
  const {plan,spacing}=kind==='key'?{plan:[{midi,offset:0,level:.75}],spacing:1.6}:songAnswerPlan(song,part,r,kind,player.rate);
- render();try{await playSongSequence(plan,spacing);}catch{if(request===token)notice='לא הצלחנו להשמיע את הפסנתר. נסו שוב.';}
- finally{if(request===token&&visible){busy=false;render();}}
+ // Auditioning a key must leave the keyboard, focus and page position intact.
+ const refresh=kind==='key'?updateKeyAudition:render;
+ refresh();try{await playSongSequence(plan,spacing);}catch{if(request===token)notice='לא הצלחנו להשמיע את הפסנתר. נסו שוב.';}
+ finally{if(request===token&&visible){busy=false;refresh();}}
  }
  function renderPractice(html){
  const recording=document.getElementById('songs-recording');
  const template=document.createElement('template');template.innerHTML=html;
  if(!recording||recording.dataset.song!==template.content.querySelector('#songs-recording')?.dataset.song){player.hide();app.innerHTML=html;return;}
  const nextMain=template.content.querySelector('main'),main=recording.parentElement;
+ // Keep the document tall while replacing the controls around the live player.
+ // Otherwise the browser clamps the scroll position to the temporarily short page.
+ const minHeight=main.style.minHeight;
+ main.style.minHeight=`${main.getBoundingClientRect().height}px`;
  for(const child of [...main.childNodes])if(child!==recording)child.remove();
  let after=false;for(const child of [...nextMain.childNodes]){if(child.id==='songs-recording'){after=true;continue;}if(after)main.append(child);else main.insertBefore(child,recording);}
+ main.style.minHeight=minHeight;
  app.querySelector('dialog')?.remove();const dialog=template.content.querySelector('dialog');if(dialog)app.append(dialog);
  }
  function render(){

@@ -70,3 +70,13 @@ test('song modes preserve independent answers while allowing part switching',asy
  d.querySelector(`[data-song-part="${song.parts[0].id}"]`).click();assert.deepEqual(JSON.parse(w.localStorage.getItem('ear-training-songs-free-v1')).songs[song.id].parts[song.parts[0].id].round.answer,[36,43,45,41]);
  d.querySelector('[data-song-mode="guided"]').click();assert.equal(w.localStorage.getItem('ear-training-songs-free-v1')===null,false);assert.deepEqual(round(w).answer,[null,null,null,null]);await w.happyDOM.close();
 });
+
+test('auditioning keys preserves the keyboard, focus and live player until a note is inserted',async()=>{
+ const w=setup({},true),d=w.document;d.querySelector('[data-song-open="first-light"]').click();
+ const keyboard=d.querySelector('.bass-keyboard-scroll'),recording=d.querySelector('#songs-recording'),key=d.querySelector('[data-song-key="36"]'),before=w.localStorage.getItem(SONG_KEY);
+ keyboard.scrollLeft=75;key.focus();key.click();await flush();
+ assert.equal(d.querySelector('.bass-keyboard-scroll'),keyboard);assert.equal(d.querySelector('#songs-recording'),recording);assert.equal(d.activeElement,key);assert.equal(keyboard.scrollLeft,75);assert.equal(key.getAttribute('aria-pressed'),'true');assert.equal(d.querySelector('#songs-insert').disabled,false);assert.equal(w.localStorage.getItem(SONG_KEY),before);
+ w.audioTimers.forEach(fn=>fn());await flush();assert.equal(d.querySelector('.bass-keyboard-scroll'),keyboard);assert.equal(d.querySelector('#songs-preview-stop').disabled,true);
+ d.querySelector('[data-song-key="38"]').click();await flush();assert.equal(key.getAttribute('aria-pressed'),'false');assert.equal(d.querySelector('[data-song-key="38"]').getAttribute('aria-pressed'),'true');
+ click(w,'insert');assert.equal(round(w).answer[0],38);await w.happyDOM.close();
+});
