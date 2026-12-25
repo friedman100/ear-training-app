@@ -6,6 +6,25 @@ export const RELEASE_TAIL=1.4;
 export const PLAYBACK_DURATION_MS=Math.round((2*NOTE_DURATION+NOTE_GAP+RELEASE_TAIL+.05)*1000);
 let context;
 const buffers=new Map();
+const pendingBuffers=new Map();
+const sampleMidi=midi=>midi<48?midi+12:midi;
+function pianoContext(){return context??=new AudioContext({latencyHint:'interactive'});}
+function loadSample(midi){
+ if(buffers.has(midi))return Promise.resolve();
+ if(pendingBuffers.has(midi))return pendingBuffers.get(midi);
+ const loading=(async()=>{
+ const url=window.PIANO_SAMPLES?.[midi] ? `data:audio/mpeg;base64,${window.PIANO_SAMPLES[midi]}` : `${import.meta.env.BASE_URL}audio/${midi}.mp3`;
+ const response=await fetch(url);
+ if(!response.ok)throw new Error('Audio unavailable');
+ buffers.set(midi,await pianoContext().decodeAudioData(await response.arrayBuffer()));
+ })().finally(()=>pendingBuffers.delete(midi));
+ pendingBuffers.set(midi,loading);return loading;
+}
+// Prepare without starting playback or resuming a suspended audio context.
+export async function preparePiano(notes){
+ pianoContext();
+ await Promise.all([...new Set(notes.map(sampleMidi))].map(loadSample));
+}
 let sources=[];
 let generation=0;
 export function stop({fadeMs=0}={}){
@@ -41,17 +60,9 @@ export function playReferenceSequence(plan,onPlaybackChange=()=>{}){
 }
 async function playPlan(plan,onPlaybackChange,onReady,level,{duration=NOTE_DURATION,release=RELEASE_TAIL,onBeat,leadTime=.03}={}){
  stop();const request=generation;
- context??=new AudioContext();
- await context.resume();
- const sampleMidi=midi=>midi<48?midi+12:midi;
- const notes=[...new Set(plan.map(note=>sampleMidi(note.midi)))];
- await Promise.all(notes.map(async midi=>{
- if(buffers.has(midi))return;
- const url=window.PIANO_SAMPLES?.[midi] ? `data:audio/mpeg;base64,${window.PIANO_SAMPLES[midi]}` : `${import.meta.env.BASE_URL}audio/${midi}.mp3`;
- const response=await fetch(url);
- if(!response.ok)throw new Error('Audio unavailable');
- buffers.set(midi,await context.decodeAudioData(await response.arrayBuffer()));
- }));
+ pianoContext();
+ if(context.state!=='running')await context.resume();
+ await preparePiano(plan.map(note=>note.midi));
  if(request!==generation)return;
  const time=context.currentTime+leadTime;
  const endOffset=Math.max(...plan.map(n=>n.offset+(n.duration??duration)+(n.release??release)));

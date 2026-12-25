@@ -65,3 +65,19 @@ test('bass keyboard preview has short lookahead and fades an interrupted soundin
  globalThis.AudioContext=class{currentTime=10;destination={};constructor(){ctx=this;}resume(){return Promise.resolve();}decodeAudioData(){return Promise.resolve({});}createBufferSource(){const n={connect(){},playbackRate:{value:1},start(t){this.startAt=t;},stop(t){this.stopAt=t;}};notes.push(n);return n;}createGain(){return {connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(v,t){events.push(['ramp',v,t]);},exponentialRampToValueAtTime(){},cancelAndHoldAtTime(t){events.push(['hold',t]);}}};}};
  try{const audio=await import('../src/audio.js?interactive-bass-test');await audio.playBassPreview(36);assert.equal(notes[0].startAt,10.005);assert.equal(notes[0].playbackRate.value,.5);assert.equal(delays[0],5);ctx.currentTime=10.2;audio.stop({fadeMs:20});assert.deepEqual(events.at(-2),['hold',10.2]);assert.equal(events.at(-1)[0],'ramp');assert.equal(events.at(-1)[1],0);assert.ok(Math.abs(events.at(-1)[2]-10.22)<1e-8);assert.ok(Math.abs(notes[0].stopAt-10.22)<1e-8);await audio.playBassPreview(50);assert.ok(Math.abs(notes[1].startAt-10.205)<1e-8);}finally{Object.assign(globalThis,original);}
 });
+
+test('preparing piano shares in-flight decoding, stays silent, retries failures and removes loading from warmed keys',async()=>{
+ const original={AudioContext:globalThis.AudioContext,window:globalThis.window,fetch:globalThis.fetch,setTimeout:globalThis.setTimeout};
+ let resumeCount=0,decodeCount=0,fetchCount=0,fail=true,releaseFetch;const notes=[],options=[];
+ globalThis.window={PIANO_SAMPLES:{48:'C',49:'Db'}};
+ globalThis.fetch=async url=>{fetchCount++;if(url.endsWith('Db')&&fail)return {ok:false};if(url.endsWith('C'))await new Promise(resolve=>{releaseFetch=resolve;});return {ok:true,arrayBuffer:async()=>new ArrayBuffer(8)};};
+ globalThis.setTimeout=fn=>{queueMicrotask(fn);return 1;};
+ globalThis.AudioContext=class{state='running';currentTime=10;destination={};constructor(value){options.push(value);}resume(){resumeCount++;return Promise.resolve();}decodeAudioData(){decodeCount++;return Promise.resolve({});}createBufferSource(){const n={connect(){},playbackRate:{value:1},start(t){this.time=t;},stop(){}};notes.push(n);return n;}createGain(){return {connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}}};}};
+ try{
+ const audio=await import('../src/audio.js?preload-test');
+ const first=audio.preparePiano([36,48]),second=audio.preparePiano([48]);assert.equal(fetchCount,1);releaseFetch();await Promise.all([first,second]);
+ assert.equal(decodeCount,1);assert.equal(resumeCount,0);assert.equal(notes.length,0);assert.equal(options[0].latencyHint,'interactive');
+ await assert.rejects(audio.preparePiano([49]),/Audio unavailable/);fail=false;await audio.preparePiano([49]);assert.equal(fetchCount,3);
+ await audio.playBassPreview(36);assert.equal(fetchCount,3);assert.equal(notes.length,1);assert.equal(notes[0].time,10.005);assert.equal(notes[0].playbackRate.value,.5);assert.equal(resumeCount,0);
+ }finally{Object.assign(globalThis,original);}
+});

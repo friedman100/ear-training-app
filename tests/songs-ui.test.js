@@ -80,3 +80,12 @@ test('auditioning keys preserves the keyboard, focus and live player until a not
  d.querySelector('[data-song-key="38"]').click();await flush();assert.equal(key.getAttribute('aria-pressed'),'false');assert.equal(d.querySelector('[data-song-key="38"]').getAttribute('aria-pressed'),'true');
  click(w,'insert');assert.equal(round(w).answer[0],38);await w.happyDOM.close();
 });
+
+test('song piano plays on primary pointer press once, with click activation retained for accessibility',async()=>{
+ const w=setup(),d=w.document;d.querySelector('[data-song-open="first-light"]').click();await flush();
+ const key=d.querySelector('[data-song-key="36"]'),keyboard=d.querySelector('.bass-keyboard-scroll'),before=w.notes.length;
+ key.dispatchEvent(new w.PointerEvent('pointerdown',{button:2,isPrimary:true}));await flush();assert.equal(w.notes.length,before);
+ key.dispatchEvent(new w.PointerEvent('pointerdown',{button:0,isPrimary:true}));await flush();assert.equal(w.notes.length,before+1);assert.equal(w.notes.at(-1).t,.005);assert.equal(d.querySelector('.bass-keyboard-scroll'),keyboard);
+ key.dispatchEvent(new w.MouseEvent('click',{detail:1}));await flush();assert.equal(w.notes.length,before+1);
+ key.click();await flush();assert.equal(w.notes.length,before+2);assert.equal(d.querySelector('#songs-insert').disabled,false);await w.happyDOM.close();
+});

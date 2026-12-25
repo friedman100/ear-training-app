@@ -1,8 +1,8 @@
 import {SONGS,SONG_KEY,findSong,findPart,loadSongs,openSongPart,songEntry,newSongRound,submitSong,songAnswerPlan,songSource} from './songs.js';
 import {renderBassKeyboard} from './bass-keyboard.js';
-import {noteName} from './bass.js';
+import {noteName,keyboardNotes} from './bass.js';
 import {CHORDS} from './chords.js';
-import {playSongSequence,stop} from './audio.js';
+import {playSongSequence,playBassPreview,preparePiano,stop} from './audio.js';
 import {createSongMediaPlayer,playerMarkup,formatTime} from './song-player.js';
 export function createSongScreen({app,storage,navigation,bindNavigation}){
  let mode=storage.getItem('ear-training-songs-mode-v1')==='free'?'free':'guided';
@@ -31,7 +31,7 @@ export function createSongScreen({app,storage,navigation,bindNavigation}){
  const {plan,spacing}=kind==='key'?{plan:[{midi,offset:0,level:.75}],spacing:1.6}:songAnswerPlan(song,part,r,kind,player.rate);
  // Auditioning a key must leave the keyboard, focus and page position intact.
  const refresh=kind==='key'?updateKeyAudition:render;
- refresh();try{await playSongSequence(plan,spacing);}catch{if(request===token)notice='לא הצלחנו להשמיע את הפסנתר. נסו שוב.';}
+ refresh();try{if(kind==='key')await playBassPreview(midi);else await playSongSequence(plan,spacing);}catch{if(request===token){notice='לא הצלחנו להשמיע את הפסנתר. נסו שוב.';const status=document.querySelector('.bass-preview-actions [role="status"]');if(kind==='key'&&status)status.textContent=notice;}}
  finally{if(request===token&&visible){busy=false;refresh();}}
  }
  function renderPractice(html){
@@ -72,7 +72,13 @@ export function createSongScreen({app,storage,navigation,bindNavigation}){
  on('library',library);on('back',library);on('popup-next',()=>{if(nextPart)open(song,nextPart);});on('next-part',()=>{if(nextPart)open(song,nextPart);});on('popup-library',library);on('popup-stay',()=>{successOpen=false;render();});
  document.querySelectorAll('[data-song-part]').forEach(b=>b.onclick=()=>open(song,findPart(song,b.dataset.songPart)));
  document.querySelectorAll('[data-song-slot]').forEach(b=>b.onclick=()=>{if(!bassStage)return;r.active=Number(b.dataset.songSlot);preview=null;save();render();});
- document.querySelectorAll('[data-song-key]').forEach(b=>b.onclick=()=>{preview=Number(b.dataset.songKey);audition('key',preview);});
+ if(bassStage)preparePiano(keyboardNotes()).catch(()=>{}); // A failed preload is retried when the key is played.
+ document.querySelectorAll('[data-song-key]').forEach(b=>{
+ const playKey=()=>{preview=Number(b.dataset.songKey);audition('key',preview);};
+ b.onpointerdown=event=>{if(event.button===0&&event.isPrimary!==false)playKey();};
+ // Keyboard/screen-reader activation still works; the pointer's later click must not replay.
+ b.onclick=event=>{if(event.detail===0||!('PointerEvent' in window))playKey();};
+ });
  on('insert',()=>{if(!bassStage||preview===null)return;r.answer[r.active]=preview;r.active=Math.min(n-1,r.active+1);r.bassResult=null;preview=null;save();render();});
  document.querySelectorAll('[data-song-quality]').forEach(b=>b.onclick=()=>{if(bassStage||r.completed)return;const [index,value]=b.dataset.songQuality.split(':');r.qualities[Number(index)]=value;r.qualityResult=null;save();render();});
  on('bass-answer',()=>{if(filled)audition('bass');});on('answer',()=>{if(chosen)audition();});on('review',()=>audition());on('preview-stop',()=>{cancelPreview();render();});
